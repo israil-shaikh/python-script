@@ -1,161 +1,224 @@
 # Oracle Service Bus 12c Service Development Book
-## Industry-Ready Handbook for Real Project Development and Support
+## Real Enterprise Handbook (Telecom + Banking Focus)
 
-Version: 1.0  
-Audience: Integration Developers, Middleware Engineers, L2/L3 Support, Technical Leads  
-Industries used in examples: Telecom and Banking
-
----
-
-## How to Use This Book
-
-This handbook is written like a corporate internal training book used in enterprise onboarding.
-
-Each chapter includes:
-1. Concept in simple language
-2. Architect-level deep dive
-3. Why middleware is used in production
-4. Real-time telecom example
-5. Real-time banking example
-6. Hands-on lab in JDeveloper
-7. Debugging and support runbook (L2/L3)
-8. Interview questions
-9. Assignment
+Authoring style: Corporate internal training handbook  
+Target role: Integration Developer, Middleware Engineer, L2/L3 Support Engineer  
+Goal: Make you production-ready, not just exam-ready
 
 ---
 
-## Table of Contents
+## Preface: Why this book was rewritten
 
-- Chapter 1: Introducing Oracle Service Bus
-- Chapter 2: Service Contracts and OSB Application Structure
-- Chapter 3: Message Flow and Context Variables
-- Chapter 4: Validation and Error Handling Framework
-- Chapter 5: Message Transformation (XPath, XSLT, XQuery, nXSD)
-- Chapter 6: Routing Patterns
-- Chapter 7: Message Enrichment Patterns
-- Chapter 8: Concurrent Processing with Split-Join
-- Chapter 9: Adapters and Transports
-- Chapter 10: Reliable Messaging and QoS
-- Chapter 11: Service Bus Security
-- Chapter 12: Advanced Features (Caching, SLA, MFT, Resequencing, Maven)
-- Chapter 13: Performance and Tuning
-- Chapter 14: Monitoring and Production Support Workflow
-- Chapter 15: Deployment Lifecycle, Versioning, Logging, and Governance
-- Chapter 16: Telecom Integration Blueprint (Real Project)
-- Chapter 17: Banking Integration Blueprint (Real Project)
-- Final Capstone: Enterprise Omni-Channel Integration
+This edition is intentionally explanatory.
+
+Many OSB materials list features like "routing", "transformation", "security", but do not explain:
+- why those features exist in real projects
+- what exactly happens in production at runtime
+- what breaks at 2 AM during incident calls
+- how telecom and banking teams actually use middleware day-to-day
+
+This book answers those questions using real-world style scenarios and practical labs.
 
 ---
 
-## Chapter 1: Introducing Oracle Service Bus
+## How to read this book
 
-### 1.1 Concept (Simple)
-Oracle Service Bus (OSB) is a middleware layer between channels and backend systems.  
-It receives requests, validates and transforms data, routes it to the right system, and sends back response.
+Every chapter follows the same structure:
+1. **Plain language**: understand the concept quickly.
+2. **Architect view**: understand design decisions and trade-offs.
+3. **Telecom real-time story**: realistic production usage.
+4. **Banking real-time story**: realistic production usage.
+5. **Step-by-step runtime journey**: what OSB does internally.
+6. **Hands-on lab**: exact JDeveloper actions.
+7. **Production debugging**: logs, triage, and L2/L3 actions.
+8. **Interview and assignment**: job preparation.
 
-### 1.2 Architect Deep Dive
-OSB provides service virtualization through:
-- Proxy Services (consumer-facing contract)
-- Business Services (provider-facing endpoint abstraction)
-- Pipelines (message mediation logic)
-- Policy/security layer (OWSM, access control)
+---
 
-It decouples consumers from backend endpoint changes and supports protocol bridging (SOAP, REST, JMS, File, JCA).
+## Part 1 - Foundations
 
-### 1.3 Why Middleware Exists in Production
-Without middleware, every channel integrates directly with every backend. That causes:
-- Tight coupling
-- Repeated transformations
-- Inconsistent security and error handling
-- High change impact
+## Chapter 1: What middleware means in real enterprises
 
-OSB solves this through centralized mediation and governance.
+### 1.1 Plain language
+Middleware is the communication control layer between applications.  
+It helps systems talk to each other safely, consistently, and reliably.
 
-### 1.4 Real-Time Telecom Example
-Use case: SIM activation from mobile app.
-Flow:
-1. App calls `ActivateSIM` API.
-2. OSB validates KYC and mandatory fields.
-3. OSB routes to CRM and Inventory systems.
-4. OSB enriches response with activation ETA.
+### 1.2 Architect view
+In large organizations, systems are built by different teams over many years:
+- mobile apps
+- web apps
+- CRM
+- billing
+- core banking
+- fraud engines
+- batch systems
 
-Why OSB: CRM endpoint changes often. App contract remains stable because OSB virtualizes provider.
+If every system calls every other system directly, integration becomes a dependency mess.
 
-### 1.5 Real-Time Banking Example
-Use case: Account profile inquiry from branch app.
-Flow:
-1. Branch app sends customer request.
-2. OSB checks security token and validates payload.
-3. OSB transforms request to core banking schema.
-4. OSB routes response back in canonical format.
+Middleware (OSB in this case) introduces:
+- contract stability
+- protocol mediation
+- centralized security
+- standardized error handling
+- observability and supportability
 
-Why OSB: branch channels should not know core banking internal schema.
+### 1.3 Telecom real-time story
+Scenario: prepaid recharge from mobile app.
 
-### 1.6 Hands-On Lab
+Without middleware:
+- app team must know charging API details
+- app breaks every time billing team changes API format
+- no central audit/correlation
+
+With OSB:
+- app calls one stable contract
+- OSB transforms and routes to charging system
+- OSB logs correlation ID and masks sensitive fields
+
+### 1.4 Banking real-time story
+Scenario: branch app asks for customer profile.
+
+Without middleware:
+- branch systems depend directly on core banking schemas
+- schema changes force branch app releases
+- security policy inconsistent
+
+With OSB:
+- branch channels call one canonical service
+- OSB maps to core banking format
+- centralized policy and audit controls remain consistent
+
+### 1.5 Runtime journey (inside OSB)
+1. Request arrives at Proxy Service.
+2. OSB validates structure.
+3. OSB enriches headers (correlation ID, channel ID).
+4. OSB transforms payload to target schema.
+5. OSB routes to Business Service endpoint.
+6. Response is normalized and returned.
+7. Errors are converted to enterprise standard fault schema.
+
+### 1.6 Hands-on lab
+Goal: create first proxy that returns a static response.
+
+Steps:
 1. Open JDeveloper.
-2. `File -> New -> Application -> Service Bus Application`.
-3. Create `CH01_Intro_OSB`.
-4. Add a SOAP Proxy Service.
-5. Add pipeline `Replace` action and return static response.
-6. Deploy to `osb_server1`.
-7. Test from OSB Test Console.
+2. `File -> New -> Applications -> Service Bus Application`.
+3. Name: `CH01_Foundation`.
+4. Right-click project -> `New -> Proxy Service`.
+5. Select SOAP, WSDL-based.
+6. Create pipeline with one `Replace` action.
+7. Deploy to `osb_server1`.
+8. Test from Service Bus Console.
 
-Sample request:
+Request:
 ```xml
-<ns:HelloRequest xmlns:ns="http://book/osb/hello">
-  <ns:name>Asha</ns:name>
+<ns:HelloRequest xmlns:ns="http://book/osb/hello/v1">
+  <ns:name>Neha</ns:name>
 </ns:HelloRequest>
 ```
 
-Sample response:
+Response:
 ```xml
-<ns:HelloResponse xmlns:ns="http://book/osb/hello">
-  <ns:message>Hello from OSB Book Lab</ns:message>
+<ns:HelloResponse xmlns:ns="http://book/osb/hello/v1">
+  <ns:message>Hello from OSB</ns:message>
 </ns:HelloResponse>
 ```
 
-### 1.7 Debugging and Production Support
-Common issues:
-- Deployment state `Prepared` not `Active`
-- Wrong WSDL target URL
-- Pipeline runtime error BEA-38xxxx
+### 1.7 Production debugging
+Common failures:
+- endpoint inactive after deployment
+- wrong WSDL target namespace
+- route not configured
 
 Logs:
 - `$DOMAIN_HOME/servers/osb_server1/logs/osb_server1.log`
 - `$DOMAIN_HOME/servers/AdminServer/logs/AdminServer.log`
 
-L2/L3 runbook:
-- L2 validates endpoint and deployment health.
-- L3 fixes contract/pipeline and redeploys.
+L2 actions:
+- verify server/deployment health
+- retest endpoint
 
-### 1.8 Interview Questions
-Beginner:
-- What is Proxy Service?
-- What is Business Service?
+L3 actions:
+- fix contract/pipeline and redeploy
 
-Intermediate:
-- Explain service virtualization with OSB.
-
-Scenario:
-- Backend URL changed in PROD. How do you handle without channel impact?
+### 1.8 Interview quick check
+- Why is middleware needed even in microservice environments?
+- Explain service virtualization in 60 seconds.
 
 ### 1.9 Assignment
-Create two proxy services using one shared business service and environment-specific endpoint values.
+Create two customer-facing proxy services pointing to one shared business service.
 
 ---
 
-## Chapter 2: Service Contracts and OSB Application Structure
+## Chapter 2: OSB vs SOA Suite vs API Gateway
 
-### 2.1 Concept (Simple)
-WSDL defines service operations.  
-XSD defines the structure of request/response data.
+### 2.1 Plain language
+- API Gateway: edge security and API traffic controls.
+- OSB: mediation and integration backbone.
+- SOA Suite: business process orchestration and long-running flows.
 
-### 2.2 Architect Deep Dive
-Contract-first design prevents accidental interface changes.
-Recommended structure:
+### 2.2 Architect view
+These products are complementary, not interchangeable.
+
+Typical layering:
 ```text
-/common/xsd
+Client -> API Gateway -> OSB -> SOA/Backends
+```
+
+### 2.3 Telecom real-time story
+A telecom app uses:
+- API Gateway for OAuth and throttling
+- OSB for recharge routing and transformation
+- SOA for long-running order fulfillment workflow
+
+### 2.4 Banking real-time story
+A banking transfer uses:
+- API Gateway for secure internet exposure
+- OSB for contract mediation to fraud/core services
+- SOA for multi-step approval process with human task
+
+### 2.5 Why this matters in production
+Wrong placement causes problems:
+- too much logic at gateway -> weak enterprise mediation
+- too much orchestration in OSB -> poor maintainability
+
+Rule:
+- Gateway handles edge concerns
+- OSB handles mediation concerns
+- SOA handles orchestration concerns
+
+### 2.6 Hands-on lab
+Create one sample design doc with:
+- one endpoint at gateway layer
+- one mediation flow at OSB layer
+- one orchestration candidate in SOA layer
+
+### 2.7 Production debugging lens
+If incident occurs, first identify layer:
+- auth failure at gateway
+- transformation/routing failure at OSB
+- process/state failure at SOA
+
+### 2.8 Assignment
+Given 8 integration use cases, classify each as Gateway/OSB/SOA responsibility.
+
+---
+
+## Part 2 - Core OSB Service Development
+
+## Chapter 3: Contracts (WSDL/XSD) and project structure
+
+### 3.1 Plain language
+WSDL is the service agreement.  
+XSD is the data grammar.
+
+### 3.2 Architect view
+Contract-first design prevents accidental breaking changes.
+
+Recommended foldering:
+```text
 /common/wsdl
+/common/xsd
 /proxy
 /business
 /pipeline
@@ -164,533 +227,506 @@ Recommended structure:
 /config/env
 ```
 
-### 2.3 Why Middleware Exists in Production
-Contracts are legal agreements between systems.  
-OSB ensures contract stability while backend teams evolve independently.
+### 3.3 Telecom real-time story
+Recharge API version `v1` stayed stable for 24 months while charging backend changed twice.
 
-### 2.4 Real-Time Telecom Example
-Use case: Recharge inquiry contract remains v1 for 2 years while charging system migrated twice.
+How:
+- OSB kept `v1` proxy contract stable
+- only business service endpoint + transform changed
 
-### 2.5 Real-Time Banking Example
-Use case: Payment validation API must preserve old field names for legacy branch clients; OSB maps to modern core API.
+### 3.4 Banking real-time story
+Legacy branch channel still sends old field `custNo`.  
+Core banking now expects `partyId`.
 
-### 2.6 Hands-On Lab
+OSB maps old field to new field, preventing branch-side rework.
+
+### 3.5 Runtime journey
+1. Proxy receives request based on WSDL operation.
+2. OSB validates against XSD.
+3. Pipeline processes normalized canonical message.
+4. Business service sends target contract.
+
+### 3.6 Hands-on lab
 1. Create `CustomerCanonical.xsd`.
 2. Create `CustomerService_v1.wsdl`.
-3. Create Proxy Service from WSDL.
-4. Create Business Service to mock endpoint.
-5. Route Proxy -> Business.
+3. Create proxy from WSDL.
+4. Create business service with mock endpoint.
+5. Route request.
 
 Request:
 ```xml
 <cus:getCustomerRequest xmlns:cus="http://book/customer/v1">
-  <cus:customerId>C1001</cus:customerId>
+  <cus:customerId>C12001</cus:customerId>
 </cus:getCustomerRequest>
 ```
 
 Response:
 ```xml
 <cus:getCustomerResponse xmlns:cus="http://book/customer/v1">
-  <cus:customerId>C1001</cus:customerId>
+  <cus:customerId>C12001</cus:customerId>
   <cus:status>ACTIVE</cus:status>
 </cus:getCustomerResponse>
 ```
 
-### 2.7 Debugging and Production Support
-Common issues:
-- Namespace mismatch
-- SOAPAction mismatch
-- WSDL import missing
+### 3.7 Production debugging
+Issues:
+- namespace mismatch
+- operation not resolved
+- invalid SOAPAction
 
-WebLogic checks:
-1. Validate imported resources.
-2. Confirm operation binding.
-3. Test with exact namespace payload.
+WebLogic path:
+1. Check deployed WSDL.
+2. Compare request namespace/operation exactly.
+3. review parser errors in managed server logs.
 
-### 2.8 Interview Questions
-- Contract-first vs code-first?
-- Why canonical schema?
-
-### 2.9 Assignment
-Design `AccountBalance_v1` WSDL/XSD and implement proxy-business skeleton.
+### 3.8 Assignment
+Define contract and scaffolding for `AccountBalance_v1`.
 
 ---
 
-## Chapter 3: Message Flow and Context Variables
+## Chapter 4: Message flow and context variables
 
-### 3.1 Concept (Simple)
-Message flow is the sequence of processing stages in OSB.
+### 4.1 Plain language
+Message flow is the processing path request follows inside OSB.
 
-### 3.2 Architect Deep Dive
-Core context variables:
-- `$body`, `$header`
-- `$inbound`, `$outbound`
-- `$fault`
+### 4.2 Architect view
+Critical variables:
+- `$body` message payload
+- `$header` SOAP/transport headers
+- `$inbound` request metadata
+- `$outbound` response metadata
+- `$fault` error object
 
-Good design:
-- One responsibility per stage
-- Correlation ID at entry point
-- Reusable template for all services
+Strong practice:
+- one stage = one purpose
+- log with correlation ID
+- do not overuse heavy expressions in every stage
 
-### 3.3 Why Middleware Exists in Production
-Consistent flow design improves troubleshooting speed and reduces random service behavior.
+### 4.3 Telecom real-time story
+Recharge request flow:
+1. receive request
+2. validate plan and amount
+3. attach `correlationId`
+4. route based on prepaid/postpaid
+5. normalize response
 
-### 3.4 Real-Time Telecom Example
-Recharge flow:
-Validate -> add correlation ID -> route -> normalize response -> audit log.
+### 4.4 Banking real-time story
+Profile inquiry flow:
+1. validate account identifier
+2. mask account number in logs
+3. transform to core request
+4. normalize response with standard status fields
 
-### 3.5 Real-Time Banking Example
-Fund inquiry flow:
-Validate token -> mask account number in logs -> transform -> route to core -> standard response.
-
-### 3.6 Hands-On Lab
-1. Add request stage with `Log` and `Assign`.
-2. Generate `correlationId`.
-3. Add `Replace` action on response.
+### 4.5 Hands-on lab
+1. Add `Log` action for request start.
+2. Add `Assign` for `correlationId`.
+3. Add `Replace` to include `correlationId` in response.
 
 Response:
 ```xml
 <tel:rechargeResponse xmlns:tel="http://book/telco/recharge/v1">
   <tel:status>SUCCESS</tel:status>
-  <tel:correlationId>CORR-001</tel:correlationId>
+  <tel:correlationId>CORR-20260223-001</tel:correlationId>
 </tel:rechargeResponse>
 ```
 
-### 3.7 Debugging and Production Support
-Issues:
-- Uninitialized variable
-- Wrong context path in XPath
+### 4.6 Production debugging
+Frequent errors:
+- variable not initialized
+- wrong XPath context
+- response mapping from wrong variable
 
-L2/L3:
-- L2 extracts transaction + correlation ID.
-- L3 traces variable path in pipeline.
+L2:
+- capture payload + correlation ID
 
-### 3.8 Interview Questions
-- Assign vs Replace?
-- What should correlation ID contain?
+L3:
+- stage-by-stage variable inspection in test console
 
-### 3.9 Assignment
-Create a reusable request pipeline template with logging, correlation, validation, and route stage.
+### 4.7 Assignment
+Create a reusable pipeline template for all inbound services.
 
 ---
 
-## Chapter 4: Validation and Error Handling Framework
+## Chapter 5: Validation and enterprise error handling
 
-### 4.1 Concept (Simple)
-Validation checks input quality. Error handling gives controlled failure responses.
+### 5.1 Plain language
+Validation blocks bad input.  
+Error handling gives controlled responses.
 
-### 4.2 Architect Deep Dive
-Implement global fault framework:
-- Error categories: `VAL`, `BUS`, `INT`, `SYS`, `SEC`
-- Standard error schema
-- Alert severity mapping
-- Fault-to-error-code matrix
+### 5.2 Architect view
+Enterprise error framework:
+- schema validation
+- business validation
+- standardized fault payload
+- error code taxonomy: `VAL`, `BUS`, `INT`, `SYS`, `SEC`
+- alerting for technical failures
 
-### 4.3 Why Middleware Exists in Production
-Bad inputs should be rejected early.  
-Standard errors improve consumer behavior and support triage.
+### 5.3 Telecom real-time story
+SIM activation fails when KYC document type is missing.
 
-### 4.4 Real-Time Telecom Example
-KYC field missing in SIM activation request:
-- OSB returns `VAL-4001`
-- CRM is never called
+Expected behavior:
+- return `VAL-4001`
+- do not call CRM
+- log correlation + channel
 
-### 4.5 Real-Time Banking Example
-Transfer request exceeds daily threshold:
-- OSB returns `BUS-4091`
-- Audit event sent for compliance
+### 5.4 Banking real-time story
+Fund transfer blocked by rule: amount above customer limit.
 
-### 4.6 Hands-On Lab
-1. Add `Validate` action with XSD.
-2. Add pipeline Error Handler.
-3. Map exception to standard error payload.
-4. Add alert for `SYS` and `INT` failures.
+Expected behavior:
+- return business error `BUS-4092`
+- push audit event for compliance report
+
+### 5.5 Hands-on lab
+1. Add `Validate` action using request XSD.
+2. Configure error handler in pipeline pair.
+3. Map all errors to common error response.
+4. Trigger invalid request test.
 
 Error response:
 ```xml
 <err:errorResponse xmlns:err="http://book/common/error/v1">
   <err:errorCode>VAL-4001</err:errorCode>
   <err:errorMessage>Mandatory field missing</err:errorMessage>
-  <err:correlationId>CORR-VAL-01</err:correlationId>
+  <err:correlationId>CORR-VAL-001</err:correlationId>
 </err:errorResponse>
 ```
 
-### 4.7 Debugging and Production Support
-Issues:
-- Catch-all handler hiding root cause
-- Fault transformation itself failing
+### 5.6 Production debugging
+Problems:
+- generic catch-all hides root cause
+- fault handler itself fails during transform
 
-L2:
-- Classify incident by error family.
+Support steps:
+1. identify error family
+2. trace original exception
+3. verify fault mapping and alert behavior
 
-L3:
-- Correct validation schema or fault mapping.
-
-### 4.8 Interview Questions
-- Business error vs system error?
-- What fields must be in enterprise error response?
-
-### 4.9 Assignment
-Build one shared error sub-flow and integrate it into three services.
+### 5.7 Assignment
+Implement shared error sub-flow and integrate into three services.
 
 ---
 
-## Chapter 5: Message Transformation (XPath, XSLT, XQuery, nXSD)
+## Chapter 6: Transformation (XPath, XSLT, XQuery, nXSD)
 
-### 5.1 Concept (Simple)
-Transformation converts one data format to another.
+### 6.1 Plain language
+Transformation translates messages between different formats.
 
-### 5.2 Architect Deep Dive
-Use:
-- XPath: quick field extraction
-- XSLT: structure-heavy XML mapping
-- XQuery: advanced logic-oriented mapping
-- nXSD: non-XML (CSV/fixed-length) to XML conversion
+### 6.2 Architect view
+Use the right tool:
+- XPath for simple extraction
+- XSLT for document-structure mapping
+- XQuery for complex conditional logic
+- nXSD for CSV/fixed-length non-XML formats
 
-### 5.3 Why Middleware Exists in Production
-Backend formats are different across systems.  
-OSB avoids forcing channels to understand each backend format.
+### 6.3 Telecom real-time story
+Mobile recharge request canonical format must be transformed to a legacy charging schema with different field names and nested structure.
 
-### 5.4 Real-Time Telecom Example
-Mobile app sends canonical recharge request; charging engine expects legacy schema with different tags and currency format.
+### 6.4 Banking real-time story
+Branch batch file in fixed-length format converted through nXSD and submitted as XML to AML screening.
 
-### 5.5 Real-Time Banking Example
-Batch transaction file in fixed-length format converted via nXSD and sent to anti-fraud XML service.
-
-### 5.6 Hands-On Lab
-1. Create source and target XSD.
-2. Build XSL Map in JDeveloper.
-3. Use `Replace` action with XSLT.
-4. Build nXSD for CSV input.
-5. Test both flows.
+### 6.5 Hands-on lab
+1. Create source and target XSDs.
+2. Build XSL map in mapper.
+3. Add pipeline `Replace` transform action.
+4. Build nXSD for CSV sample.
 
 Source:
 ```xml
 <ord:createOrderRequest xmlns:ord="http://book/order/v1">
-  <ord:orderId>O9001</ord:orderId>
-  <ord:amount>999.50</ord:amount>
+  <ord:orderId>O1001</ord:orderId>
+  <ord:amount>1299.00</ord:amount>
 </ord:createOrderRequest>
 ```
 
-Mapped target:
+Target:
 ```xml
 <oms:submitOrder xmlns:oms="http://book/oms/v1">
-  <oms:id>O9001</oms:id>
-  <oms:total>999.50</oms:total>
+  <oms:id>O1001</oms:id>
+  <oms:total>1299.00</oms:total>
 </oms:submitOrder>
 ```
 
-### 5.7 Debugging and Production Support
-Issues:
-- Namespace mismatch in mapper
-- Optional node XPath failure
-- nXSD delimiter change from source system
+### 6.6 Production debugging
+Frequent failures:
+- namespace mismatch
+- optional node not checked
+- vendor changed CSV delimiter
 
-Support steps:
-1. Reproduce with actual failing payload.
-2. Compare before/after transform.
-3. Patch mapper with backward-compatible logic.
+L2/L3 approach:
+1. capture failing payload
+2. run side-by-side before/after mapping
+3. patch mapper with backward-compatible condition
 
-### 5.8 Interview Questions
-- XSLT vs XQuery?
-- What is canonical data model?
-
-### 5.9 Assignment
-Implement two-way canonical mapping for one telecom and one banking service.
+### 6.7 Assignment
+Build one telecom and one banking transformation with positive and negative test payloads.
 
 ---
 
-## Chapter 6: Routing Patterns
+## Chapter 7: Routing patterns (content-based and dynamic)
 
-### 6.1 Concept (Simple)
-Routing selects the correct backend system based on message content or rules.
+### 7.1 Plain language
+Routing chooses where the message should go.
 
-### 6.2 Architect Deep Dive
-Routing types:
-- Static routing
-- Content-based routing
-- Dynamic routing using config lookup
-- Failover routing
+### 7.2 Architect view
+Routing styles:
+- static
+- content-based
+- dynamic endpoint selection
+- failover routing
 
-### 6.3 Why Middleware Exists in Production
-Routing logic changes frequently during migrations and failovers.  
-OSB centralizes this logic so consumers do not change.
+### 7.3 Telecom real-time story
+Prepaid recharges go to `ChargingA`.  
+Postpaid recharges go to `ChargingB`.
 
-### 6.4 Real-Time Telecom Example
-Route prepaid and postpaid recharge requests to different charging engines.
+Disaster mode:
+- if `ChargingA` unavailable, route to DR endpoint.
 
-### 6.5 Real-Time Banking Example
-Route high-value transfers to enhanced fraud engine and regular transfers to standard engine.
+### 7.4 Banking real-time story
+Transfers above threshold route to enhanced fraud service, while normal transfers use standard service.
 
-### 6.6 Hands-On Lab
-1. Create `BS_Prepaid` and `BS_Postpaid`.
-2. Add branch condition in pipeline.
-3. Add dynamic URI lookup for DR scenario.
-4. Test both branches.
+### 7.5 Hands-on lab
+1. Create two business services.
+2. Add branch condition on `planType`.
+3. Add dynamic URI variable from config file.
+4. Route and test both conditions.
 
-### 6.7 Debugging and Production Support
-Issues:
-- Wrong branch XPath
-- Dynamic URI null
-- Endpoint down
+### 7.6 Production debugging
+Common defects:
+- wrong branch XPath
+- null dynamic URI
+- invalid endpoint certificate
 
 L2:
-- Validate selected route and endpoint health.
+- verify chosen path and endpoint status
 
 L3:
-- Fix rule table/branch expression and redeploy.
+- fix route logic/config and deploy patch
 
-### 6.8 Interview Questions
-- What is content-based routing?
-- How will you implement blue/green traffic split in OSB?
-
-### 6.9 Assignment
-Build routing for retail/SME/corporate segments with failover endpoint support.
+### 7.7 Assignment
+Implement route matrix for retail, SME, and corporate traffic.
 
 ---
 
-## Chapter 7: Message Enrichment Patterns
+## Chapter 8: Enrichment patterns (service callout and java callout)
 
-### 7.1 Concept (Simple)
-Enrichment adds extra information by calling another service.
+### 8.1 Plain language
+Enrichment means adding required data from another source before routing.
 
-### 7.2 Architect Deep Dive
-Enrichment options:
-- Service Callout (external service call)
-- Java Callout (custom Java utility)
+### 8.2 Architect view
+Enrichment design checklist:
+- mandatory vs optional enrichment fields
+- timeout budget
+- retry strategy
+- fallback default behavior
 
-Design rules:
-- Set timeout budget
-- Mark mandatory vs optional enrichment
-- Define fallback defaults
+### 8.3 Telecom real-time story
+Recharge request enriched with subscriber region and product category from profile service.
 
-### 7.3 Why Middleware Exists in Production
-Shared enrichment logic in OSB avoids duplicate calls and inconsistent behavior across channels.
+### 8.4 Banking real-time story
+Transfer pre-check enriched with customer risk tier and sanction list profile.
 
-### 7.4 Real-Time Telecom Example
-Before recharge, fetch subscriber region and plan category from profile service.
+### 8.5 Hands-on lab
+1. Create profile lookup business service.
+2. Add service callout action.
+3. store response in `varProfile`.
+4. merge enrichment field into outbound request.
+5. optionally add java callout for custom masking.
 
-### 7.5 Real-Time Banking Example
-Before transfer, fetch customer risk profile and branch code metadata.
-
-### 7.6 Hands-On Lab
-1. Create business service for profile lookup.
-2. Add service callout and store response in variable.
-3. Merge enrichment fields in outbound request.
-4. Add optional Java callout for masking helper.
-
-### 7.7 Debugging and Production Support
+### 8.6 Production debugging
 Issues:
-- Callout timeout
-- Null enrichment variable
-- Java class loading issue
+- callout timeout
+- null enrichment variable
+- java class dependency missing
 
 L2:
-- Check enrichment endpoint SLA.
+- check dependency service latency
 
 L3:
-- Add fallback path and improve timeout/retry strategy.
+- enforce fallback values and isolate optional failures
 
-### 7.8 Interview Questions
-- Route vs service callout?
-- How to avoid cascading failures during enrichment?
-
-### 7.9 Assignment
-Implement mandatory + optional enrichment branch with fallback and metrics.
+### 8.7 Assignment
+Build enrichment with one mandatory and one optional field branch.
 
 ---
 
-## Chapter 8: Concurrent Processing with Split-Join
+## Chapter 9: Split-join and concurrent calls
 
-### 8.1 Concept (Simple)
-Split-Join allows calling multiple services in parallel and joining results.
+### 9.1 Plain language
+Split-join calls multiple services in parallel and combines responses.
 
-### 8.2 Architect Deep Dive
-Pattern: fan-out and fan-in aggregation with:
-- branch timeouts
-- partial failure strategy
-- bounded parallelism
+### 9.2 Architect view
+Useful for low-latency aggregation APIs.  
+Requires:
+- branch timeout management
+- partial failure handling
+- bounded thread usage
 
-### 8.3 Why Middleware Exists in Production
-Users need one combined response quickly.  
-Parallel calls reduce latency vs sequential calls.
+### 9.3 Telecom real-time story
+Customer dashboard returns:
+- balance
+- active offers
+- data usage
+from three backend systems in one response.
 
-### 8.4 Real-Time Telecom Example
-Self-care dashboard combines balance, active packs, and data usage.
+### 9.4 Banking real-time story
+Customer 360 API returns account summary, card status, and loan status together.
 
-### 8.5 Real-Time Banking Example
-Customer 360 combines account summary, card status, and loan eligibility.
-
-### 8.6 Hands-On Lab
+### 9.5 Hands-on lab
 1. Create split-join resource.
-2. Add three parallel invoke branches.
-3. Join and map final response.
-4. Add default value for optional branch failure.
+2. Add three parallel invokes.
+3. set per-branch timeout.
+4. join and map final response.
 
-### 8.7 Debugging and Production Support
-Issues:
-- One slow branch causing total timeout
-- join map missing result
-- thread saturation under peak traffic
+Response:
+```xml
+<tel:dashboardResponse xmlns:tel="http://book/telco/dashboard/v1">
+  <tel:balance>245.50</tel:balance>
+  <tel:offerCount>3</tel:offerCount>
+  <tel:dataUsageMb>1024</tel:dataUsageMb>
+</tel:dashboardResponse>
+```
+
+### 9.6 Production debugging
+Issue patterns:
+- one branch slows down all requests
+- join map fails if one branch returns null
+- thread pool saturation at peak traffic
 
 L2:
-- Identify failing branch from logs.
+- identify failing branch by correlation trace
 
 L3:
-- tune work manager + timeout + fallback design.
+- tune timeout and fallback rules; optimize work manager
 
-### 8.8 Interview Questions
-- What is fan-in/fan-out?
-- How to design partial success response?
-
-### 8.9 Assignment
-Build split-join dashboard with three mandatory and one optional backend call.
+### 9.7 Assignment
+Implement split-join with three mandatory and one optional call.
 
 ---
 
-## Chapter 9: Adapters and Transports
+## Chapter 10: Adapters and transports
 
-### 9.1 Concept (Simple)
-Transports/adapters connect OSB to systems over HTTP, JMS, DB, files, and SOA-direct.
+### 10.1 Plain language
+OSB uses transports/adapters to connect to different systems (REST, SOAP, JMS, DB, files).
 
-### 9.2 Architect Deep Dive
-Key transports:
-- HTTP/SOAP
-- REST binding
-- JMS
-- File/FTP/MFT
-- JCA adapters
-- SOA-Direct
+### 10.2 Architect view
+Common enterprise patterns:
+- SOAP to REST facade
+- JMS consumer to SOAP/REST backend
+- file ingestion via MFT + adapter
+- SOA-direct for internal composite calls
 
-### 9.3 Why Middleware Exists in Production
-Enterprises run mixed technology stacks.  
-OSB bridges modern and legacy systems without rewriting all applications.
+### 10.3 Telecom real-time story
+Legacy SOAP recharge status service exposed as REST for modern mobile app.
 
-### 9.4 Real-Time Telecom Example
-Expose legacy SOAP recharge status as REST endpoint for mobile app.
+### 10.4 Banking real-time story
+JMS transaction event consumed and normalized before AML system processing.
 
-### 9.5 Real-Time Banking Example
-Consume JMS transaction event and route normalized message to AML service.
-
-### 9.6 Hands-On Lab
+### 10.5 Hands-on lab
 1. Create SOAP business service.
-2. Create REST proxy `/orders/{orderId}`.
-3. Map REST path param to SOAP request.
-4. Transform SOAP response to REST JSON.
-5. Test via Postman.
+2. Create REST proxy with path `/orders/{orderId}`.
+3. map REST input to SOAP request.
+4. transform SOAP output to JSON response.
 
-Sample REST response:
+REST output:
 ```json
 {
-  "orderId": "O9001",
-  "status": "DELIVERED"
+  "orderId": "O1001",
+  "status": "SHIPPED",
+  "eta": "2026-02-25"
 }
 ```
 
-### 9.7 Debugging and Production Support
-Issues:
-- HTTP media type mismatch
-- JMS JNDI not found
-- Adapter targeting not correct
+### 10.6 Production debugging
+Failures:
+- media-type mismatch (415)
+- adapter JNDI target issue
+- transport policy mismatch
 
-Support:
-1. Validate JNDI and targeting in WebLogic.
-2. Check transport-specific logs.
-3. Replay with request capture.
+Troubleshooting:
+1. validate transport binding
+2. validate JNDI targeting
+3. replay request in test and external tool
 
-### 9.8 Interview Questions
-- Why use REST facade over SOAP?
-- What is SOA-Direct use case?
-
-### 9.9 Assignment
-Create one SOAP-to-REST mediation and one JMS inbound flow with error queue.
+### 10.7 Assignment
+Implement one SOAP-to-REST service and one JMS inbound flow.
 
 ---
 
-## Chapter 10: Reliable Messaging and QoS
+## Chapter 11: Reliable messaging and QoS
 
-### 10.1 Concept (Simple)
-Reliable messaging makes sure messages are delivered even during failures.
+### 11.1 Plain language
+Reliable messaging ensures messages are not lost during temporary failures.
 
-### 10.2 Architect Deep Dive
-Core controls:
-- persistent JMS queues
-- retry and redelivery
-- dead letter queue (DLQ)
-- idempotency key
+### 11.2 Architect view
+Core mechanisms:
+- persistent JMS queue
+- retry/redelivery
+- dead-letter queue (DLQ)
+- idempotency key to avoid duplicates
 
-### 10.3 Why Middleware Exists in Production
-Revenue-critical events (charges, transfers) must not be lost.
+### 11.3 Telecom real-time story
+Recharge debit event is stored in persistent queue during charging outage and retried once service recovers.
 
-### 10.4 Real-Time Telecom Example
-Recharge debit events are queued durably and retried when charging backend is down.
+### 11.4 Banking real-time story
+Payment notification event retried with backoff; if still failing, moved to DLQ for controlled reprocessing.
 
-### 10.5 Real-Time Banking Example
-Transaction notification events retried with DLQ and reconciliation job.
+### 11.5 Hands-on lab
+1. configure JMS server/module/queue/CF.
+2. create OSB JMS proxy.
+3. set retry count and redelivery delay.
+4. configure DLQ.
+5. simulate backend downtime.
 
-### 10.6 Hands-On Lab
-1. Configure JMS module, CF, queues in WebLogic.
-2. Create OSB JMS proxy.
-3. Configure retry + redelivery + DLQ.
-4. Stop backend temporarily and observe behavior.
-
-Ack response:
+Ack:
 ```xml
 <txn:ack xmlns:txn="http://book/txn/v1">
-  <txn:eventId>E9001</txn:eventId>
+  <txn:eventId>E10001</txn:eventId>
   <txn:status>ACCEPTED</txn:status>
 </txn:ack>
 ```
 
-### 10.7 Debugging and Production Support
-Issues:
-- Queue depth growth
-- poison messages
-- repeated rollback
+### 11.6 Production debugging
+Incident patterns:
+- queue depth increasing
+- same message rolling back repeatedly
+- duplicate transaction side effects
 
 L2:
-- Monitor queue depth and redelivery count.
+- monitor queue depth and retries
 
 L3:
-- implement idempotency and poison message handling.
+- implement poison message strategy + idempotency controls
 
-### 10.8 Interview Questions
-- At-least-once vs exactly-once?
-- What is poison message?
-
-### 10.9 Assignment
-Implement reliable recharge queue with idempotency and DLQ alerts.
+### 11.7 Assignment
+Create reliable queue flow for recharge/banking notification event with DLQ alert.
 
 ---
 
-## Chapter 11: Service Bus Security
+## Chapter 12: Security in OSB
 
-### 11.1 Concept (Simple)
-Security controls who can call services and protects message confidentiality/integrity.
+### 12.1 Plain language
+Security means controlling access and protecting data.
 
-### 11.2 Architect Deep Dive
-Layers:
+### 12.2 Architect view
+Security stack:
 - TLS/mTLS
-- WS-Security via OWSM
-- Access control policies
-- Service account credential mapping
+- WS-Security policy via OWSM
+- authorization policies (who can call what)
+- service accounts for backend calls
 
-### 11.3 Why Middleware Exists in Production
-Centralized security avoids inconsistent controls across dozens of services.
+### 12.3 Telecom real-time story
+Partner API secured with mTLS and role-based authorization to prevent unauthorized bulk recharge requests.
 
-### 11.4 Real-Time Telecom Example
-Partner API calls secured with mTLS and role-based access.
+### 12.4 Banking real-time story
+Payment instruction signed and encrypted end-to-end for regulatory compliance.
 
-### 11.5 Real-Time Banking Example
-Payment instruction signed and encrypted using WS-Security policies.
+### 12.5 Hands-on lab
+1. attach OWSM policy in EM.
+2. configure service account in business service.
+3. configure role policy in WebLogic realm.
+4. test valid and invalid credentials.
 
-### 11.6 Hands-On Lab
-1. Attach OWSM policy in EM.
-2. Configure service account in OSB business service.
-3. Configure role policy in WebLogic realm.
-4. Test valid and invalid credentials.
-
-Security fault:
+Fault:
 ```xml
 <err:errorResponse xmlns:err="http://book/common/error/v1">
   <err:errorCode>SEC-401</err:errorCode>
@@ -698,346 +734,367 @@ Security fault:
 </err:errorResponse>
 ```
 
-### 11.7 Debugging and Production Support
-Issues:
-- cert expired
-- keystore alias mismatch
-- policy attached to wrong endpoint
-
-Support:
-- L2 validates cert health and failure rate.
-- L3 handles cert rollover and policy correction.
-
-### 11.8 Interview Questions
-- Transport security vs message security?
-- How to plan certificate rollover?
-
-### 11.9 Assignment
-Secure one transfer service with mTLS + policy + authorization matrix.
-
----
-
-## Chapter 12: Advanced Features (Caching, SLA, MFT, Resequencing, Maven)
-
-### 12.1 Concept (Simple)
-Advanced features improve speed, stability, and release maturity.
-
-### 12.2 Architect Deep Dive
-- Service result caching for reference data
-- SLA alerts for proactive monitoring
-- MFT integration for file movement
-- message resequencing for ordered processing
-- Maven for build automation
-
-### 12.3 Why Middleware Exists in Production
-Operations need proactive alerts and efficient release pipelines, not only runtime logic.
-
-### 12.4 Real-Time Telecom Example
-Cache circle metadata for campaign spike traffic; SLA alert when profile lookup latency exceeds threshold.
-
-### 12.5 Real-Time Banking Example
-Resequence transaction updates to avoid out-of-order ledger posting.
-
-### 12.6 Hands-On Lab
-1. Enable result caching (TTL and key).
-2. Configure SLA alert > 1500 ms.
-3. Build and package with Maven (`mvn clean package`).
-4. Simulate latency and observe alert.
-
-### 12.7 Debugging and Production Support
-Issues:
-- stale cache
-- alert storms
-- environment property mismatch in CI
+### 12.6 Production debugging
+Frequent incidents:
+- certificate expiry
+- alias mismatch
+- policy attached at wrong scope
 
 L2:
-- tune alert threshold and route notifications.
+- cert expiry checks and auth failure pattern analysis
 
 L3:
-- refine cache key and deployment property model.
+- certificate rollover and policy correction
 
-### 12.8 Interview Questions
-- How do you choose cache TTL?
-- Why message resequencing?
-
-### 12.9 Assignment
-Implement one cached service with SLA alert and Maven-based deployment script.
+### 12.7 Assignment
+Secure one transfer service with mTLS + authorization matrix.
 
 ---
 
-## Chapter 13: Performance and Tuning
+## Chapter 13: Advanced capabilities (caching, SLA alerts, MFT, resequencing, Maven)
 
-### 13.1 Concept (Simple)
-Performance tuning keeps response times low and throughput stable.
+### 13.1 Plain language
+Advanced features improve speed, resilience, and release quality.
 
-### 13.2 Architect Deep Dive
-Critical tuning points:
-- Thread/work manager
-- Connection pools
-- Timeout hierarchy: client > OSB > backend
-- payload size optimization
-- cache and transformation optimization
+### 13.2 Architect view
+- **Caching**: reduce repeat calls for slow-changing data
+- **SLA alerts**: proactive incident detection
+- **MFT integration**: secure file movement
+- **Resequencing**: maintain correct event order
+- **Maven CI**: repeatable build/deploy pipeline
 
-### 13.3 Telecom Real-Time Example
-Monthly recharge offer campaign causes 6x traffic spike.  
-Tuning done:
-- Increased managed server threads
-- enabled caching for static reference data
-- reduced enrichment timeout
+### 13.3 Telecom real-time story
+Circle metadata cached for 120 seconds during campaign surge, reducing profile lookups by 70 percent.
 
-### 13.4 Banking Real-Time Example
-Salary day transfer load causes queue growth.  
-Tuning done:
-- JMS consumer scaling
-- split-join timeout adjustments
-- backend connection pool increase
+### 13.4 Banking real-time story
+Out-of-order transaction updates resequenced before ledger posting to avoid balance inconsistencies.
 
-### 13.5 Lab
-1. Baseline latency.
-2. Apply one tuning at a time.
-3. Compare P95 latency and error rate.
+### 13.5 Hands-on lab
+1. enable result caching with TTL and cache key.
+2. configure SLA alert for response time > 1500 ms.
+3. run `mvn clean package`.
+4. test alert and cache behavior.
 
-### 13.6 Debugging
-Look for:
-- stuck threads
-- GC pressure
-- high queue depth
+Response sample:
+```xml
+<ref:getCircleResponse xmlns:ref="http://book/reference/v1">
+  <ref:circle>DELHI</ref:circle>
+  <ref:networkType>4G</ref:networkType>
+</ref:getCircleResponse>
+```
+
+### 13.6 Production debugging
+Risks:
+- stale cache values
+- alert storm from poor thresholds
+- CI build success but wrong env config at runtime
+
+L2:
+- threshold tuning and alert routing checks
+
+L3:
+- cache key redesign and deployment property governance
+
+### 13.7 Assignment
+Implement one cache-enabled service with SLA alerts and Maven packaging pipeline.
 
 ---
 
-## Chapter 14: Monitoring and Production Support Workflow
+## Part 3 - Production Engineering
 
-### 14.1 Monitoring Stack
-- Enterprise Manager
-- WebLogic logs
-- centralized logging (ELK/Splunk)
-- alerting (mail/JMS/incident platform)
+## Chapter 14: Performance and tuning
 
-### 14.2 L1/L2/L3 Responsibilities
+### 14.1 Plain language
+Performance tuning keeps services fast and stable under high load.
+
+### 14.2 Architect view
+Checklist:
+- thread/work manager sizing
+- backend connection pool sizing
+- payload size control
+- transformation optimization
+- timeout hierarchy (client > OSB > backend)
+
+### 14.3 Telecom real-time case
+Problem: recharge API latency increased 5x during campaign.
+
+Fix:
+- reduced enrichment timeout from 3s to 800ms
+- enabled cache for static lookup data
+- optimized XQuery map with fewer deep node traversals
+
+Result:
+- P95 latency dropped from 2.8s to 700ms
+
+### 14.4 Banking real-time case
+Problem: salary-day transfer queue depth exceeded 300k.
+
+Fix:
+- increased JMS consumers
+- tuned retry delay
+- optimized backend pool and removed unnecessary callout
+
+Result:
+- queue drained and SLA restored
+
+### 14.5 Assignment
+Load test one flow and produce before/after tuning report.
+
+---
+
+## Chapter 15: Monitoring and L2/L3 support model
+
+### 15.1 Monitoring sources
+- WebLogic/OSB logs
+- Enterprise Manager dashboards
+- queue depth metrics
+- SLA alerts
+- centralized logs (ELK/Splunk)
+
+### 15.2 Support responsibility model
 L1:
-- uptime and alert acknowledgement
+- monitor alerts and raise incidents
 
 L2:
-- service health, logs, endpoint checks, queue depth
+- triage incidents
+- identify layer and impacted services
+- provide workaround if available
 
 L3:
-- root cause analysis, code/config fix, permanent corrective actions
+- root cause analysis
+- permanent code/config fix
+- post-incident preventive action
 
-### 14.3 Telecom Real-Time Incident
-Incident: recharge failure spike.  
-L2 finds charging endpoint timeout.  
-L3 applies temporary route to DR endpoint and tunes timeout.
+### 15.3 Telecom incident walkthrough
+Incident: sudden recharge failures.
+1. L2 confirms backend timeout spike.
+2. L2 routes traffic to DR endpoint (approved runbook).
+3. L3 identifies certificate chain issue on primary backend.
+4. L3 coordinates cert fix and rollback to primary route.
 
-### 14.4 Banking Real-Time Incident
-Incident: duplicate transfer complaint.  
-L2 traces duplicate event in retries.  
-L3 adds idempotency check and poison message handling.
+### 15.4 Banking incident walkthrough
+Incident: duplicate fund transfer notifications.
+1. L2 identifies repeated redelivery for same message ID.
+2. L3 adds idempotency store check.
+3. poison message moved to DLQ with manual resolution SOP.
 
-### 14.5 Standard Incident Workflow
-1. Detect
-2. Triage
-3. Mitigate
-4. Fix
-5. RCA
-6. Preventive action
+### 15.5 Assignment
+Run mock war-room simulation with one telecom and one banking incident.
 
 ---
 
-## Chapter 15: Deployment Lifecycle, Versioning, Logging, Governance
+## Chapter 16: Deployment lifecycle, versioning, logging, governance
 
-### 15.1 Deployment Lifecycle
-DEV -> TEST -> UAT -> PROD with approvals and smoke tests.
+### 16.1 Deployment lifecycle
+DEV -> TEST -> UAT -> PROD
 
-### 15.2 Versioning Strategy
-- Namespace and endpoint version (`v1`, `v2`)
-- keep parallel versions during migration
-- deprecation plan with dates
+Required controls:
+- build reproducibility
+- environment properties externalized
+- smoke tests post deployment
+- rollback plan
 
-### 15.3 Logging Strategy
-Mandatory fields:
+### 16.2 Versioning strategy
+- use `v1`, `v2` in namespace/path
+- keep backward compatibility where possible
+- support version overlap window before deprecation
+
+### 16.3 Logging strategy
+Mandatory log fields:
 - correlationId
-- service/operation
-- source channel
-- start/end time
-- error code
+- service and operation
+- channel/consumer ID
+- elapsed time
+- status/error code
 
-Never log:
-- full account number
-- full card number
-- passwords/tokens
+Do not log:
+- passwords
+- full account numbers
+- full card numbers
 
-### 15.4 Governance Controls
-- naming standards
+### 16.4 Governance model
+- naming conventions
 - code review checklist
-- reusable templates
-- release gates
+- reusable framework components
+- release approval gates
 
-### 15.5 Telecom and Banking Real-Time Governance Example
-Telecom: one central canonical model for subscriber domains.  
-Banking: strict interface version approval board to satisfy audit/compliance.
+### 16.5 Telecom real-time governance
+Subscriber-domain canonical schema changes require architecture board review due impact across recharge, CRM, and analytics flows.
+
+### 16.6 Banking real-time governance
+Any transfer API schema change requires risk/compliance sign-off plus rollback rehearsal before PROD.
+
+### 16.7 Assignment
+Prepare a release checklist template for one telecom and one banking OSB deployment.
 
 ---
 
-## Chapter 16: Telecom Integration Blueprint (Real Project)
+## Part 4 - End-to-end Real Project Blueprints
 
-### 16.1 Business Scope
-Omni-channel telecom platform for:
+## Chapter 17: Telecom end-to-end blueprint
+
+### 17.1 Business scope
 - SIM activation
 - recharge
 - customer dashboard
-- notification
+- notification events
 
-### 16.2 OSB Role
-- channel decoupling
-- canonical model
-- routing to CRM/Billing/Inventory
-- real-time and async integration
-
-### 16.3 High-Level Flow
+### 17.2 Reference architecture
 ```text
-Mobile App -> API Gateway -> OSB
+Mobile/Web -> API Gateway -> OSB
 OSB -> CRM
 OSB -> Billing
 OSB -> Inventory
+OSB -> Notification REST
 OSB -> JMS (async events)
 ```
 
-### 16.4 Example APIs
-- `POST /sim/activate`
-- `POST /recharge`
-- `GET /dashboard/{msisdn}`
+### 17.3 Key design points
+- stable channel contracts
+- content-based routing prepaid/postpaid
+- split-join dashboard aggregation
+- reliable recharge events
+- SLA alerting and support dashboards
 
-### 16.5 Production Realities
-- peak traffic during campaign hours
-- partial backend outages
-- strict response SLA for mobile channel
+### 17.4 Typical production risks
+- campaign spikes
+- charging backend outages
+- stale cache causing wrong offer display
+
+### 17.5 Assignment
+Design `Recharge_v1` service with error framework and DR routing.
 
 ---
 
-## Chapter 17: Banking Integration Blueprint (Real Project)
+## Chapter 18: Banking end-to-end blueprint
 
-### 17.1 Business Scope
-Digital banking integration for:
-- account profile inquiry
-- fund transfer pre-check
+### 18.1 Business scope
+- profile inquiry
+- transfer pre-check
 - payment status
-- compliance/audit feed
+- audit event publishing
 
-### 17.2 OSB Role
-- security enforcement
-- transformation to core banking schemas
-- orchestration mediation to fraud/AML services
-- reliable event delivery
-
-### 17.3 High-Level Flow
+### 18.2 Reference architecture
 ```text
-Branch/Web App -> API Gateway -> OSB
+Branch/Web/Mobile -> API Gateway -> OSB
 OSB -> Core Banking
-OSB -> Fraud Service
-OSB -> AML Service
-OSB -> Audit Queue
+OSB -> Fraud
+OSB -> AML
+OSB -> Audit JMS Queue
 ```
 
-### 17.4 Production Realities
-- strict audit and traceability
-- low tolerance for duplicate transactions
-- planned certificate rotations and policy updates
+### 18.3 Key design points
+- strict security policies
+- transformation to core schema
+- high-value route to enhanced fraud
+- reliable event delivery with idempotency
+- compliance-grade logging
+
+### 18.4 Typical production risks
+- certificate expiry
+- schema drift from core service
+- duplicate processing from retries
+
+### 18.5 Assignment
+Design `FundTransferPreCheck_v1` with security, enrichment, and audit publish.
 
 ---
 
-## Final Capstone: Enterprise Omni-Channel Integration
+## Final Capstone Project
 
 ### Objective
-Build one complete OSB solution with:
+Build a complete enterprise integration solution covering all concepts.
+
+### Required features
 - contract-first design
 - message flow template
-- validation and global error framework
+- validation + standard error framework
 - transformation
-- routing
+- routing + dynamic route
 - enrichment
-- split-join aggregation
-- transport mediation
-- reliable messaging
-- security policy
-- cache and SLA alerts
-- CI packaging with Maven
+- split-join
+- adapter/transport mediation
+- reliable JMS + DLQ
+- security policies
+- caching + SLA alerts
+- Maven package and release notes
 
-### Mandatory Deliverables
-1. Deployable OSB project
-2. Service contract package
-3. Error code catalog
-4. Logging matrix
-5. Support runbook (L2/L3)
-6. Deployment checklist
-7. One RCA document from simulated incident
+### Deliverables
+1. OSB code and deployment package
+2. contract documentation
+3. error catalog
+4. logging matrix
+5. L2/L3 support runbook
+6. RCA from one simulated incident
 
-### Evaluation Rubric
-- Functional correctness: 30%
-- Production readiness: 25%
-- Security and reliability: 20%
-- Support readiness: 15%
-- Documentation quality: 10%
+### Scoring
+- functional completeness: 30%
+- production readiness: 25%
+- reliability and security: 20%
+- supportability: 15%
+- documentation quality: 10%
 
 ---
 
-## Appendix A: Real-Time Example Matrix (Concept to Industry)
+## Appendix A: Real-time concept mapping matrix
 
-| Concept | Telecom Real-Time Example | Banking Real-Time Example |
+| Concept | Telecom real-time use | Banking real-time use |
 |---|---|---|
-| Contract-first | Recharge v1 stable during billing migration | Payment inquiry contract stable during core upgrade |
-| Message flow | Correlation ID in recharge flow | Masked account logs in inquiry flow |
-| Validation | KYC mandatory check | AML field mandatory check |
-| Transformation | Canonical to charging schema | Branch schema to core schema |
-| Routing | Prepaid vs postpaid engine | High-value vs regular fraud path |
-| Enrichment | Subscriber profile enrichment | Risk profile enrichment |
-| Split-join | Balance + offers + usage | Accounts + cards + loans |
-| Transport | SOAP-to-REST for mobile app | JMS event to AML pipeline |
-| Reliability | Durable recharge events | Durable transfer notification |
-| Security | Partner mTLS | WS-Security signed messages |
-| Caching | Circle metadata cache | Branch metadata cache |
-| SLA | Recharge latency alert | Transfer pre-check latency alert |
+| Contract-first | Recharge API stable across charging migrations | Payment API stable across core upgrades |
+| Message flow | Correlation-driven recharge tracking | Masked account inquiry flow |
+| Validation | KYC validation before CRM call | AML field validation before transfer |
+| Transformation | Canonical to legacy charging schema | Branch schema to core banking schema |
+| Routing | Prepaid/postpaid path selection | High-value fraud route |
+| Enrichment | Subscriber profile callout | Risk profile callout |
+| Split-join | Dashboard aggregation | Customer 360 aggregation |
+| Adapters | SOAP to REST facade | JMS event to AML pipeline |
+| Reliability | Recharge queue with DLQ | Payment event queue with idempotency |
+| Security | Partner mTLS + roles | WS-Security + authz policies |
+| Advanced features | cache and campaign SLA alerts | resequencing and compliance SLA alerts |
 
 ---
 
-## Appendix B: Interview Master Set
+## Appendix B: Interview preparation set
 
 ### Beginner
-1. Why OSB instead of direct integration?
-2. What are Proxy and Business services?
-3. What is an XSD validation?
+1. What is the difference between Proxy and Business service?
+2. Why should we validate in OSB?
+3. What is DLQ?
 
 ### Intermediate
-1. How do you design global error handling?
-2. How do you implement reliable messaging with DLQ?
-3. How do you secure OSB services end-to-end?
+1. How do you implement enterprise error handling in OSB?
+2. How do you design route failover?
+3. How do you secure internal services?
 
-### Scenario-Based
-1. Queue depth suddenly increases to 500k. What actions in first 30 minutes?
-2. Certificate expired in PROD. What immediate and preventive steps?
-3. Backend response changed without notice. How do you protect channels?
-
----
-
-## Appendix C: 90-Day Job Readiness Plan
-
-### Days 1-30
-- Build 5 basic proxy-business flows
-- Practice transformation and validation labs daily
-- Learn logs and OSB test console deeply
-
-### Days 31-60
-- Build reusable framework (error, logging, template)
-- implement routing, enrichment, split-join
-- run mock L2 support shifts
-
-### Days 61-90
-- Complete capstone
-- conduct production simulation incidents
-- prepare interview and architecture presentation
+### Scenario
+1. Queue depth spikes to 200k. What are your first 5 actions?
+2. Certificate expires in PROD. What immediate and long-term actions?
+3. Backend changes schema unexpectedly. How do you isolate channel impact?
 
 ---
 
-## Final Note for Trainers and Learners
-This book is designed to produce engineers who can develop integrations and also support them in production.  
-The strongest OSB engineers are those who can explain both: "how it works" and "how to fix it at 2 AM during outage".
+## Appendix C: 90-day project readiness plan
+
+### Day 1-30
+- build basic proxy/pipeline/route services
+- master logs and test console
+
+### Day 31-60
+- implement shared framework (error, logging, template)
+- build transformation, routing, enrichment, split-join
+
+### Day 61-90
+- run full capstone
+- execute incident simulation
+- present architecture and support runbook
+
+---
+
+## Final note
+A strong OSB engineer is not only someone who can create a pipeline in JDeveloper.  
+A strong engineer can also explain:
+- why that pipeline exists
+- how it behaves in production
+- how to troubleshoot failures quickly
+- how to prevent the same incident from repeating
 
